@@ -34,3 +34,11 @@ htmlcov/
 # Contexto local de Claude Code: nunca al repositorio
 CLAUDE.md
 CLAUDE.local.md
+.claude/
+_trabajo/
+# Secretos y volcados locales: nunca al repositorio
+.env
+.env.*
+.dev.vars*
+*.pem
+*.key

@@ -80,10 +80,13 @@ def _compile() -> None:
 
     Se validan por el contenido del .py (checked-hash) y no por su fecha, así que valen
     en cualquier carpeta y equipo, y si alguien edita un .py se vuelve a compilar solo.
+    -s/-p: el .pyc guarda una ruta relativa al paquete («SuperLimpio\\app\\...») y no la
+    carpeta de este equipo, que delataría el usuario y la estructura del disco.
     """
     python = ROOT / "runtime" / "python" / "python.exe"
     print("Compilando .pyc ...")
     subprocess.run([str(python), "-I", "-m", "compileall", "-q", "-f", "--invalidation-mode", "checked-hash",
+                    "-s", str(ROOT), "-p", "SuperLimpio",
                     "-x", NO_COMPILE, str(ROOT / "app"), str(ROOT / "runtime" / "python" / "Lib")], check=True)
 
 
@@ -145,7 +148,9 @@ def _pyarmor_obfuscate(pkg_dir: Path) -> bool:
 def _make_sourceless(pkg_dir: Path) -> None:
     """Compila a .pyc junto a cada módulo y borra los .py (distribución sin fuente)."""
     python = ROOT / "runtime" / "python" / "python.exe"
-    subprocess.run([str(python), "-I", "-m", "compileall", "-b", "-q", str(pkg_dir)], check=True)
+    # -s/-p: ruta relativa al paquete en el .pyc, no la carpeta temporal (con el usuario) de este equipo
+    subprocess.run([str(python), "-I", "-m", "compileall", "-b", "-q",
+                    "-s", str(pkg_dir.parent.parent), "-p", "SuperLimpio", str(pkg_dir)], check=True)
     for py in pkg_dir.rglob("*.py"):
         if py.with_suffix(".pyc").is_file():
             py.unlink()
