@@ -40,7 +40,7 @@ APP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__fi
 
 # Clave pública Ed25519 (64 hex = 32 bytes) de quien firma las distribuciones.
 # La escribe tools\\firmar.py --generar-claves. Vacía = sin firmar (modo desarrollo).
-PUBLIC_KEY_HEX = "07f10f84d68944e0b67495ab9b925125e0902a1b0d95578dfc4da6bce79536ec"
+PUBLIC_KEY_HEX = "4b80e40ccf07e8668b06f9504f3b87e8ada8a88b3f3ab1d9cd829b5cf83c1729"
 
 _INTEGRITY_DIR = os.path.join(APP_ROOT, "app", "superlimpio", "_integrity")
 MANIFEST_PATH = os.path.join(_INTEGRITY_DIR, "manifest.json")

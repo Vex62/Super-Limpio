@@ -83,11 +83,38 @@ def _compile() -> None:
     -s/-p: el .pyc guarda una ruta relativa al paquete («SuperLimpio\\app\\...») y no la
     carpeta de este equipo, que delataría el usuario y la estructura del disco.
     """
+    _compile_targets(ROOT / "app", ROOT / "runtime" / "python" / "Lib")
+
+
+def _compile_targets(*targets: Path) -> None:
     python = ROOT / "runtime" / "python" / "python.exe"
+    # Los __pycache__ que deja el Python al usarse en local guardan la ruta de este equipo:
+    # se borran y se rehacen todos (son regenerables; runtime\python no está en git).
+    for target in targets:
+        for cache in sorted(target.rglob("__pycache__")):
+            shutil.rmtree(cache, ignore_errors=True)
     print("Compilando .pyc ...")
     subprocess.run([str(python), "-I", "-m", "compileall", "-q", "-f", "--invalidation-mode", "checked-hash",
                     "-s", str(ROOT), "-p", "SuperLimpio",
-                    "-x", NO_COMPILE, str(ROOT / "app"), str(ROOT / "runtime" / "python" / "Lib")], check=True)
+                    "-x", NO_COMPILE, *map(str, targets)], check=True)
+
+
+def _check_no_local_paths(zip_path: Path) -> None:
+    """Falla si algún .pyc del zip guarda rutas de este equipo (usuario, disco, temporales)."""
+    needles = {str(ROOT), os.path.expanduser("~"), tempfile.gettempdir()}
+    pats = {n.encode(enc) for n in needles if len(n) > 3 for enc in ("utf-8", "utf-16-le")}
+    pats |= {p.lower() for p in pats}
+    bad = []
+    with zipfile.ZipFile(zip_path) as zf:
+        for info in zf.infolist():
+            if info.filename.endswith(".pyc"):
+                data = zf.read(info)
+                low = data.lower()
+                if any(p in data or p in low for p in pats):
+                    bad.append(info.filename)
+    if bad:
+        zip_path.unlink()
+        raise SystemExit(f"{len(bad)} .pyc con rutas del equipo (p. ej. {bad[0]}); zip descartado.")
 
 
 def build(with_python: bool, portable: bool = False) -> Path:
@@ -115,6 +142,8 @@ def build(with_python: bool, portable: bool = False) -> Path:
                 # Todo cuelga de una carpeta «SuperLimpio» para que al descomprimir quede ordenado
                 zf.write(path, Path("SuperLimpio", path.relative_to(ROOT)).as_posix())
                 count += 1
+    if portable:
+        _check_no_local_paths(out)
     print(f"{out}\n{count} archivos · {out.stat().st_size / 1024 / 1024:.2f} MB")
     return out
 
@@ -170,6 +199,7 @@ def build_protected(key_path: Path, use_pyarmor: bool) -> Path:
     if not key_path.is_file():
         raise SystemExit(f"No existe la clave privada: {key_path}")
 
+    _compile_targets(ROOT / "runtime" / "python" / "Lib")   # biblioteca del runtime sin rutas locales
     stage = Path(tempfile.mkdtemp(prefix="superlimpio_stage_"))
     try:
         app_stage = stage / "app"
@@ -200,6 +230,7 @@ def build_protected(key_path: Path, use_pyarmor: bool) -> Path:
                 for path in _files(base, compiled=True):
                     zf.write(path, Path("SuperLimpio", path.relative_to(ROOT)).as_posix())
                     count += 1
+        _check_no_local_paths(out)
         print(f"{out}\n{count} archivos · {out.stat().st_size / 1024 / 1024:.2f} MB  (firmado)")
         return out
     finally:
